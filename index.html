@@ -99,6 +99,10 @@
       loadSalesState();
       if ('speechSynthesis' in window) { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices(); }
       syncRoomUI(); setupRealtimeListeners();
+      window.addEventListener('online', setupRealtimeListeners);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') setupRealtimeListeners();
+      });
       if (urlMode === 'pay') switchMode('pay', false); else switchMode('shopkeeper', false);
     });
     function generateRandomId() { return 'SHOP' + Math.floor(1000 + Math.random() * 9000); }
@@ -137,8 +141,53 @@
     function playPaymentChime() { try { const AudioContextClass = window.AudioContext || window.webkitAudioContext; if (!audioCtx && AudioContextClass) audioCtx = new AudioContextClass(); if (!audioCtx) return; if (audioCtx.state === 'suspended') audioCtx.resume(); const now = audioCtx.currentTime; const osc1 = audioCtx.createOscillator(), gain1 = audioCtx.createGain(); osc1.type = 'sine'; osc1.frequency.setValueAtTime(1046.5, now); gain1.gain.setValueAtTime(0.001, now); gain1.gain.exponentialRampToValueAtTime(0.35, now + 0.03); gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35); osc1.connect(gain1); gain1.connect(audioCtx.destination); osc1.start(now); osc1.stop(now + 0.36); const osc2 = audioCtx.createOscillator(), gain2 = audioCtx.createGain(); osc2.type = 'sine'; osc2.frequency.setValueAtTime(1318.51, now + 0.16); gain2.gain.setValueAtTime(0.001, now + 0.16); gain2.gain.exponentialRampToValueAtTime(0.4, now + 0.2); gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.75); osc2.connect(gain2); gain2.connect(audioCtx.destination); osc2.start(now + 0.16); osc2.stop(now + 0.76); } catch (err) { console.warn('Web Audio chime failed:', err); } }
     function speakPhrase(text) { if (!('speechSynthesis' in window)) return; try { window.speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(text); utterance.rate = 0.95; utterance.pitch = 1.05; utterance.volume = 1; const voices = window.speechSynthesis.getVoices(); const preferredVoice = voices.find(v => /en(-|_)(IN|US|GB)/i.test(v.lang) && /Google|Samantha|Microsoft|Natural|Female/i.test(v.name)) || voices.find(v => /^en/i.test(v.lang)); if (preferredVoice) utterance.voice = preferredVoice; window.speechSynthesis.speak(utterance); } catch (err) { console.warn('SpeechSynthesis error:', err); } }
     function replayAnnouncement() { playPaymentChime(); setTimeout(() => speakPhrase('Thank you. Payment received'), 400); }
-    function setupRealtimeListeners() { if (eventSource) { eventSource.close(); eventSource = null; } if (broadcastChannel) { broadcastChannel.close(); broadcastChannel = null; } const topic = TOPIC_PREFIX + roomId; if ('BroadcastChannel' in window) { broadcastChannel = new BroadcastChannel(topic); broadcastChannel.onmessage = event => { if (event.data && event.data.type === 'PAYMENT') handleIncomingPayment(event.data.payload); }; } const sseUrl = `${NTFY_BASE}/${encodeURIComponent(topic)}/sse`; updateConnectionBadge('connecting'); try { eventSource = new EventSource(sseUrl); eventSource.onopen = () => updateConnectionBadge('connected'); eventSource.onmessage = event => { try { const data = JSON.parse(event.data); if (data.event === 'message' && data.message) { const payload = JSON.parse(data.message); if (payload && payload.item) handleIncomingPayment(payload); } } catch (parseErr) { /* Ignore non-JSON messages */ } }; eventSource.onerror = () => updateConnectionBadge('reconnecting'); } catch (err) { console.error('EventSource error:', err); updateConnectionBadge('offline'); } }
-    function updateConnectionBadge(status) { const dot = document.getElementById('conn-dot'), ping = document.getElementById('conn-ping'), label = document.getElementById('conn-label'); if (status === 'connected') { dot.className = 'relative inline-flex rounded-full h-4 w-4 bg-emerald-500'; ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75'; label.textContent = 'Live &amp; Ready for QR Scans'; } else if (status === 'connecting' || status === 'reconnecting') { dot.className = 'relative inline-flex rounded-full h-4 w-4 bg-amber-400'; ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75'; label.textContent = 'Connecting to Live Shop...'; } else { dot.className = 'relative inline-flex rounded-full h-4 w-4 bg-rose-500'; ping.className = 'hidden'; label.textContent = 'Offline Mode (Use Backup Button)'; } }
+    function setupRealtimeListeners() {
+      if (eventSource) { eventSource.close(); eventSource = null; }
+      if (broadcastChannel) { broadcastChannel.close(); broadcastChannel = null; }
+      const topic = TOPIC_PREFIX + roomId;
+      if ('BroadcastChannel' in window) {
+        broadcastChannel = new BroadcastChannel(topic);
+        broadcastChannel.onmessage = event => {
+          if (event.data && event.data.type === 'PAYMENT') handleIncomingPayment(event.data.payload);
+        };
+      }
+
+      updateConnectionBadge('connecting');
+      try {
+        eventSource = new EventSource(`${NTFY_BASE}/${encodeURIComponent(topic)}/sse`);
+        eventSource.onopen = () => updateConnectionBadge('connected');
+        eventSource.onmessage = event => {
+          let notification;
+          try {
+            notification = JSON.parse(event.data);
+          } catch (err) {
+            console.error('Unable to parse live notification:', err, event.data);
+            return;
+          }
+          if (notification.event !== 'message' || !notification.message) return;
+
+          let payload;
+          try {
+            payload = typeof notification.message === 'string'
+              ? JSON.parse(notification.message)
+              : notification.message;
+          } catch (err) {
+            console.error('Unable to parse payment notification payload:', err, notification.message);
+            return;
+          }
+          if (!payload || typeof payload.item !== 'string') {
+            console.error('Received an invalid payment notification:', payload);
+            return;
+          }
+          handleIncomingPayment(payload);
+        };
+        eventSource.onerror = () => updateConnectionBadge('reconnecting');
+      } catch (err) {
+        console.error('EventSource error:', err);
+        updateConnectionBadge('offline');
+      }
+    }
+    function updateConnectionBadge(status) { const dot = document.getElementById('conn-dot'), ping = document.getElementById('conn-ping'), label = document.getElementById('conn-label'); if (status === 'connected') { dot.className = 'relative inline-flex rounded-full h-4 w-4 bg-emerald-500'; ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75'; label.textContent = 'Notification stream connected'; } else if (status === 'connecting' || status === 'reconnecting') { dot.className = 'relative inline-flex rounded-full h-4 w-4 bg-amber-400'; ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75'; label.textContent = 'Connecting to Live Shop...'; } else { dot.className = 'relative inline-flex rounded-full h-4 w-4 bg-rose-500'; ping.className = 'hidden'; label.textContent = 'Offline Mode (Use Backup Button)'; } }
     function handleIncomingPayment(payload) { const eventKey = payload.id || `${payload.item}_${payload.timestamp}`; if (processedEventIds.has(eventKey)) return; processedEventIds.add(eventKey); const amount = Number(payload.amount) || 10; const itemLabel = `${payload.item} – ₹${amount}`; totalSalesAmount += amount; totalSalesCount += 1; saveSalesState(); renderSalesMetrics(); prependPaymentHistory(payload.item, amount, payload.timestamp); playPaymentChime(); setTimeout(() => speakPhrase('Thank you. Payment received'), 420); showCelebrationModal(itemLabel); }
     function triggerOfflineDemoPayment() { const demoItems = [{ item: '✏️ Pencil', amount: 10 }, { item: '🧽 Eraser', amount: 10 }, { item: '✂️ Sharpner', amount: 20 }, { item: '🍬 Candy', amount: 50 }]; const randomPick = demoItems[Math.floor(Math.random() * demoItems.length)]; handleIncomingPayment({ id: 'demo_' + Date.now(), item: randomPick.item, amount: randomPick.amount, timestamp: Date.now() }); }
     function showCelebrationModal(itemLabel) { document.getElementById('modal-item-bought').textContent = itemLabel; document.getElementById('payment-celebration-modal').classList.remove('hidden'); if (typeof confetti === 'function') confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 }, colors: ['#10b981', '#38bdf8', '#fbbf24', '#ffffff'] }); if (celebrationTimeout) clearTimeout(celebrationTimeout); celebrationTimeout = setTimeout(closeCelebrationModal, 6500); }
@@ -151,7 +200,42 @@
     function selectItem(name, price, btnEl) { selectedItemName = name; selectedItemPrice = price; document.querySelectorAll('.item-btn').forEach(btn => { btn.className = 'item-btn p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-sky-300 text-left transition-all active:scale-95 flex flex-col justify-between'; const priceEl = btn.querySelector('p:last-child'); if (priceEl) priceEl.className = 'text-slate-700 font-extrabold text-base sm:text-lg'; }); btnEl.className = 'item-btn selected-item p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/70 text-left transition-all active:scale-95 shadow-sm flex flex-col justify-between'; const activePriceEl = btnEl.querySelector('p:last-child'); if (activePriceEl) activePriceEl.className = 'text-emerald-700 font-extrabold text-base sm:text-lg'; document.getElementById('summary-item-text').textContent = `${name} (₹${price})`; updateMakePaymentButton(); }
     function verifyFingerprint() { if (isFingerprintVerified) return; isFingerprintVerified = true; if (navigator.vibrate) navigator.vibrate(45); playPaymentChime(); const pad = document.getElementById('fingerprint-pad'); pad.className = 'select-none rounded-3xl p-5 border-2 border-emerald-500 bg-emerald-50 transition-all flex flex-col items-center justify-center text-center relative overflow-hidden'; document.getElementById('fp-ring').className = 'hidden'; const circle = document.getElementById('fp-circle'); circle.className = 'relative w-16 h-16 rounded-full bg-emerald-500 shadow-md border-2 border-emerald-600 flex items-center justify-center text-white transition-all'; circle.innerHTML = '<span class="text-3xl font-bold">✓</span>'; document.getElementById('fp-title').textContent = 'Identity Verified ✓'; document.getElementById('fp-title').className = 'font-extrabold text-emerald-800 text-base'; document.getElementById('fp-subtitle').textContent = 'Biometric fingerprint matched!'; document.getElementById('fp-subtitle').className = 'text-xs text-emerald-600 font-semibold mt-0.5'; const bioBadge = document.getElementById('bio-badge'); bioBadge.textContent = 'Unlocked ✓'; bioBadge.className = 'text-xs font-extrabold text-emerald-600'; updateMakePaymentButton(); }
     function updateMakePaymentButton() { const btn = document.getElementById('btn-make-payment'), hint = document.getElementById('pay-hint-msg'); if (!isFingerprintVerified) { btn.className = 'w-full py-4 px-6 rounded-2xl font-extrabold text-lg shadow-sm transition-all flex items-center justify-center gap-2 bg-slate-200 text-slate-500 cursor-not-allowed'; btn.innerHTML = '<span>🔒</span> Verify Fingerprint First'; hint.classList.remove('hidden'); } else { btn.className = 'w-full py-4 px-6 rounded-2xl font-extrabold text-lg shadow-lg shadow-emerald-200 transition-all active:scale-95 flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white cursor-pointer'; btn.innerHTML = `<span>💸</span> Make Payment (₹${selectedItemPrice})`; hint.classList.add('hidden'); } }
-    async function submitPayment() { if (!isFingerprintVerified) { showToast('Please tap the fingerprint sensor first!', '👆'); return; } if (isSubmittingPayment) return; isSubmittingPayment = true; const btn = document.getElementById('btn-make-payment'); btn.innerHTML = '<span>⏳</span> Sending Payment...'; const payload = { id: 'pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), item: selectedItemName, amount: selectedItemPrice, timestamp: Date.now() }; const topic = TOPIC_PREFIX + roomId; if (broadcastChannel) broadcastChannel.postMessage({ type: 'PAYMENT', payload }); try { await fetch(`${NTFY_BASE}/${encodeURIComponent(topic)}`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(payload) }); } catch (err) { console.warn('Network POST warning:', err); } document.getElementById('receipt-item').textContent = selectedItemName; document.getElementById('receipt-amount').textContent = `₹${selectedItemPrice}`; document.getElementById('visitor-checkout-card').classList.add('hidden'); document.getElementById('visitor-success-card').classList.remove('hidden'); if (typeof confetti === 'function') confetti({ particleCount: 60, spread: 60, origin: { y: 0.65 } }); isSubmittingPayment = false; }
+    async function submitPayment() {
+      if (!isFingerprintVerified) { showToast('Please tap the fingerprint sensor first!', '👆'); return; }
+      if (isSubmittingPayment) return;
+      isSubmittingPayment = true;
+      const btn = document.getElementById('btn-make-payment');
+      btn.innerHTML = '<span>⏳</span> Sending Payment...';
+      const payload = {
+        id: 'pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        item: selectedItemName,
+        amount: selectedItemPrice,
+        timestamp: Date.now()
+      };
+      const topic = TOPIC_PREFIX + roomId;
+      try {
+        const response = await fetch(`${NTFY_BASE}/${encodeURIComponent(topic)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(payload)
+        });
+        if (!response.ok) throw new Error(`Notification service returned HTTP ${response.status}`);
+      } catch (err) {
+        console.error('Payment notification failed:', err);
+        isSubmittingPayment = false;
+        updateMakePaymentButton();
+        showToast('Could not notify the shopkeeper. Check the connection and try again.', '⚠️');
+        return;
+      }
+
+      if (broadcastChannel) broadcastChannel.postMessage({ type: 'PAYMENT', payload });
+      document.getElementById('receipt-item').textContent = selectedItemName;
+      document.getElementById('receipt-amount').textContent = `₹${selectedItemPrice}`;
+      document.getElementById('visitor-checkout-card').classList.add('hidden');
+      document.getElementById('visitor-success-card').classList.remove('hidden');
+      if (typeof confetti === 'function') confetti({ particleCount: 60, spread: 60, origin: { y: 0.65 } });
+      isSubmittingPayment = false;
+    }
     function resetVisitorFlow() { isFingerprintVerified = false; const pad = document.getElementById('fingerprint-pad'); pad.className = 'cursor-pointer select-none rounded-3xl p-5 border-2 border-dashed border-sky-300 bg-sky-50/60 hover:bg-sky-100/70 transition-all flex flex-col items-center justify-center text-center relative overflow-hidden'; document.getElementById('fp-ring').className = 'absolute inset-0 rounded-full bg-sky-400/30 animate-pulse-ring'; const circle = document.getElementById('fp-circle'); circle.className = 'relative w-16 h-16 rounded-full bg-white shadow-md border-2 border-sky-400 flex items-center justify-center text-sky-600 transition-colors'; circle.innerHTML = '<svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/></svg>'; document.getElementById('fp-title').textContent = 'Tap Fingerprint Sensor'; document.getElementById('fp-title').className = 'font-bold text-slate-800 text-base'; document.getElementById('fp-subtitle').textContent = 'Touch here to verify your identity'; document.getElementById('fp-subtitle').className = 'text-xs text-slate-500 mt-0.5'; const bioBadge = document.getElementById('bio-badge'); bioBadge.textContent = 'Required to unlock'; bioBadge.className = 'text-xs font-bold text-slate-400'; updateMakePaymentButton(); document.getElementById('visitor-success-card').classList.add('hidden'); document.getElementById('visitor-checkout-card').classList.remove('hidden'); }
     function openRoomModal() { document.getElementById('input-room-id').value = roomId; document.getElementById('room-modal').classList.remove('hidden'); }
     function closeRoomModal() { document.getElementById('room-modal').classList.add('hidden'); }
