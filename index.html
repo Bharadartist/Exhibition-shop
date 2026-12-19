@@ -39,6 +39,7 @@
   </header>
   <main class="max-w-3xl mx-auto px-4 py-5 pb-16">
     <div id="local-file-banner" class="hidden mb-5 bg-amber-100 border-2 border-amber-300 rounded-2xl p-4 text-amber-900 shadow-sm"><div class="flex items-start gap-3"><span class="text-2xl">💡</span><div class="text-sm"><p class="font-bold text-amber-950">Tip for Scanning from a Second Phone:</p><p class="mt-0.5 leading-relaxed">You are currently viewing this file locally (<code class="bg-amber-200/80 px-1.5 py-0.5 rounded font-mono text-xs">file://</code>). To scan the QR code with a visitor's phone camera, host this HTML file online (e.g., Netlify Drop, GitHub Pages, or Vercel) so the QR code links to a public <code class="bg-amber-200/80 px-1.5 py-0.5 rounded font-mono text-xs">https://</code> web address!</p></div></div></div>
+    <div id="relay-setup-banner" class="hidden mb-5 bg-amber-100 border-2 border-amber-300 rounded-2xl p-4 text-amber-950 shadow-sm"><p class="font-bold">Payment relay needs setup</p><p class="mt-1 text-sm">Deploy the Cloudflare Worker and enter its HTTPS URL under <strong>Edit ID</strong>. The visitor QR/link will then include the relay address.</p></div>
     <section id="view-shopkeeper" class="space-y-5">
       <div id="audio-banner" class="bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 rounded-3xl p-4 sm:p-5 text-white shadow-lg border-2 border-amber-300 flex flex-col sm:flex-row items-center justify-between gap-3 transition-all"><div class="flex items-center gap-3 text-center sm:text-left"><div id="audio-icon-badge" class="w-12 h-12 rounded-2xl bg-white/25 backdrop-blur-sm flex items-center justify-center text-2xl shrink-0">🔇</div><div><h2 id="audio-status-title" class="text-lg font-bold leading-tight">Tap once to enable sound</h2><p id="audio-status-desc" class="text-xs sm:text-sm text-amber-50 font-medium">Your browser requires a tap before it can play payment sounds and voice.</p></div></div><button id="btn-enable-audio" onclick="unlockAudioAndTest()" class="w-full sm:w-auto px-5 py-3 bg-white text-orange-600 hover:bg-orange-50 active:scale-95 font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-sm shrink-0"><span>🔊</span> Enable Sound &amp; Voice</button></div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -64,14 +65,24 @@
     </section>
   </main>
   <div id="payment-celebration-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-600 rounded-3xl max-w-md w-full p-7 text-white text-center shadow-2xl border-4 border-emerald-300 animate-pop-in relative"><div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-400 text-amber-950 text-xs font-extrabold uppercase tracking-wider mb-3 shadow"><span>🔔</span> New Notification</div><div class="w-24 h-24 rounded-full bg-white text-emerald-600 flex items-center justify-center text-5xl mx-auto mb-4 shadow-xl">🎉</div><h2 class="text-3xl sm:text-4xl font-extrabold leading-tight">Payment Received!</h2><p class="text-emerald-100 font-medium text-base mt-1">"Thank you. Payment received"</p><div class="my-5 bg-white/20 backdrop-blur-md rounded-2xl p-4 border border-white/30"><p class="text-xs uppercase tracking-wider text-emerald-100 font-semibold">Visitor Bought</p><p id="modal-item-bought" class="text-2xl font-extrabold mt-1">✏️ Pencil – ₹10</p></div><div class="flex gap-3"><button onclick="replayAnnouncement()" class="flex-1 py-3 px-4 bg-white/20 hover:bg-white/30 text-white font-bold rounded-2xl text-sm transition-all flex items-center justify-center gap-1.5"><span>🔊</span> Repeat Voice</button><button onclick="closeCelebrationModal()" class="flex-1 py-3 px-4 bg-white text-emerald-700 hover:bg-emerald-50 font-extrabold rounded-2xl text-sm shadow-md transition-all">Done ✓</button></div></div></div>
-  <div id="room-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"><div class="flex items-center justify-between"><h3 class="text-xl font-bold text-slate-900">Customize Shop ID</h3><button onclick="closeRoomModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center font-bold">✕</button></div><p class="text-sm text-slate-600">Your Shop ID links the QR code to this phone. Keep it unique so another student's QR code doesn't trigger your phone!</p><div><label class="block text-xs font-bold uppercase text-slate-500 mb-1">Shop Room ID (Letters &amp; Numbers)</label><div class="flex gap-2"><input id="input-room-id" type="text" maxlength="16" class="flex-1 px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none font-mono font-bold uppercase text-slate-800" placeholder="SHOP123"/><button onclick="generateRandomRoomInput()" class="px-3.5 py-2.5 bg-sky-100 hover:bg-sky-200 text-sky-700 font-bold rounded-xl text-xs">🎲 Random</button></div></div><div class="flex justify-end gap-2 pt-2"><button onclick="closeRoomModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Cancel</button><button onclick="saveRoomId()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">Save &amp; Update QR</button></div></div></div>
+  <div id="room-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-xl font-bold text-slate-900">Shop Setup</h3><button onclick="closeRoomModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center font-bold">✕</button></div>
+      <p class="text-sm text-slate-600">The Shop ID links your QR code to this phone. The Worker URL enables visitors to send payment demo notifications.</p>
+      <div><label for="input-room-id" class="block text-xs font-bold uppercase text-slate-500 mb-1">Shop Room ID (Letters &amp; Numbers)</label><div class="flex gap-2"><input id="input-room-id" type="text" maxlength="16" class="flex-1 px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none font-mono font-bold uppercase text-slate-800" placeholder="SHOP123"/><button onclick="generateRandomRoomInput()" class="px-3.5 py-2.5 bg-sky-100 hover:bg-sky-200 text-sky-700 font-bold rounded-xl text-xs">🎲 Random</button></div></div>
+      <div><label for="input-relay-url" class="block text-xs font-bold uppercase text-slate-500 mb-1">Cloudflare Worker HTTPS URL</label><input id="input-relay-url" type="url" class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none font-mono text-sm text-slate-800" placeholder="https://your-worker.your-account.workers.dev"/><p class="mt-1 text-xs text-slate-500">Deploy instructions are in the repository README. This URL is added to the visitor QR code.</p></div>
+      <div class="flex justify-end gap-2 pt-2"><button onclick="closeRoomModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Cancel</button><button onclick="saveRoomId()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">Save &amp; Update QR</button></div>
+    </div>
+  </div>
   <div id="print-standee-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"><div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-5"><div class="flex items-center justify-between no-print"><h3 class="text-lg font-bold text-slate-900">Printable QR Standee</h3><button onclick="closePrintStandee()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center font-bold">✕</button></div><div id="print-standee-area" class="flex justify-center"><div id="print-card" class="bg-white border-4 border-emerald-500 rounded-3xl p-6 text-center max-w-sm w-full shadow-lg"><div class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold uppercase tracking-wider mb-2">Station 3 • Digital Banking</div><h2 class="text-2xl font-extrabold text-slate-900">Scan to Pay – Grade 1 Shop</h2><p class="text-xs text-slate-500 mt-1">1. Scan with phone camera • 2. Tap Fingerprint • 3. Pay!</p><div class="my-5 p-4 bg-white border-2 border-slate-200 rounded-2xl inline-block"><div id="print-qrcode" class="w-[200px] h-[200px] flex items-center justify-center"></div></div><div class="bg-amber-50 border border-amber-200 rounded-xl py-2 px-3"><p class="text-xs font-bold text-amber-900">✨ Instant UPI &amp; Biometric Demo ✨</p><p class="text-[11px] text-amber-700 font-mono mt-0.5">Shop ID: <span id="print-room-id">---</span></p></div></div></div><div class="flex gap-3 no-print"><button onclick="closePrintStandee()" class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-2xl text-sm">Close</button><button onclick="window.print()" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-2xl text-sm shadow-md flex items-center justify-center gap-2"><span>🖨️</span> Print Now</button></div></div></div>
   <div id="toast-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300"><div id="toast-content" class="bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-semibold flex items-center gap-2"><span id="toast-icon">ℹ️</span><span id="toast-text">Notification</span></div></div>
   <script>
     const NTFY_BASE = 'https://ntfy.sh';
     const TOPIC_PREFIX = 'g1shop_';
+    const RELAY_STORAGE_KEY = 'g1_payment_relay_url';
     let currentMode = 'shopkeeper';
     let roomId = '';
+    let relayUrl = '';
     let eventSource = null;
     let broadcastChannel = null;
     let audioCtx = null;
@@ -90,6 +101,22 @@
       const params = new URLSearchParams(window.location.search);
       const urlMode = params.get('mode');
       const urlRoom = params.get('room');
+      const urlRelay = params.get('relay');
+      if (urlRelay) {
+        try {
+          relayUrl = sanitizeRelayUrl(urlRelay);
+          localStorage.setItem(RELAY_STORAGE_KEY, relayUrl);
+        } catch (err) {
+          console.error('Invalid payment relay URL in link:', err);
+          showToast('This visitor link has an invalid payment relay URL.', '⚠️');
+        }
+      } else {
+        try {
+          relayUrl = sanitizeRelayUrl(localStorage.getItem(RELAY_STORAGE_KEY) || '');
+        } catch (err) {
+          localStorage.removeItem(RELAY_STORAGE_KEY);
+        }
+      }
       if (urlRoom && urlRoom.trim().length > 0) roomId = sanitizeRoomId(urlRoom);
       else {
         const savedRoom = localStorage.getItem('g1_shop_room_id');
@@ -107,8 +134,31 @@
     });
     function generateRandomId() { return 'SHOP' + Math.floor(1000 + Math.random() * 9000); }
     function sanitizeRoomId(raw) { return raw.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 16) || 'SHOP123'; }
-    function getVisitorPayUrl() { const url = new URL(window.location.href); url.searchParams.set('mode', 'pay'); url.searchParams.set('room', roomId); return url.toString(); }
-    function syncRoomUI() { document.getElementById('display-room-id').textContent = roomId; document.getElementById('pay-room-badge').textContent = roomId; document.getElementById('print-room-id').textContent = roomId; const payUrl = getVisitorPayUrl(); renderQRCode('qrcode', payUrl, 200); renderQRCode('print-qrcode', payUrl, 190); }
+    function sanitizeRelayUrl(raw) {
+      if (!raw) return '';
+      const url = new URL(raw);
+      if (url.protocol !== 'https:' || url.username || url.password || (url.pathname !== '/' && url.pathname !== '') || url.search || url.hash) {
+        throw new Error('Enter the HTTPS base URL of your Cloudflare Worker.');
+      }
+      return url.origin;
+    }
+    function getVisitorPayUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', 'pay');
+      url.searchParams.set('room', roomId);
+      if (relayUrl) url.searchParams.set('relay', relayUrl);
+      else url.searchParams.delete('relay');
+      return url.toString();
+    }
+    function syncRoomUI() {
+      document.getElementById('display-room-id').textContent = roomId;
+      document.getElementById('pay-room-badge').textContent = roomId;
+      document.getElementById('print-room-id').textContent = roomId;
+      document.getElementById('relay-setup-banner').classList.toggle('hidden', Boolean(relayUrl));
+      const payUrl = getVisitorPayUrl();
+      renderQRCode('qrcode', payUrl, 200);
+      renderQRCode('print-qrcode', payUrl, 190);
+    }
     function renderQRCode(containerId, text, size) { const container = document.getElementById(containerId); if (!container) return; container.innerHTML = ''; try { new QRCode(container, { text, width: size, height: size, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); } catch (err) { console.error('QR Code generation error:', err); container.innerHTML = '<p class="text-xs text-rose-500 p-4">Unable to render QR code.</p>'; } }
     function switchMode(mode, updateUrl = true) { currentMode = mode; const tabShop = document.getElementById('tab-shopkeeper'), tabPay = document.getElementById('tab-pay'), viewShop = document.getElementById('view-shopkeeper'), viewPay = document.getElementById('view-pay'); if (mode === 'shopkeeper') { tabShop.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200 flex items-center justify-center gap-1.5 bg-emerald-600 text-white shadow-sm'; tabPay.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200 flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900'; viewShop.classList.remove('hidden'); viewPay.classList.add('hidden'); } else { tabPay.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200 flex items-center justify-center gap-1.5 bg-sky-600 text-white shadow-sm'; tabShop.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200 flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900'; viewPay.classList.remove('hidden'); viewShop.classList.add('hidden'); } if (updateUrl) { const url = new URL(window.location.href); url.searchParams.set('mode', mode); url.searchParams.set('room', roomId); window.history.replaceState({}, '', url.toString()); } }
     async function unlockAudioAndTest() {
@@ -203,6 +253,10 @@
     async function submitPayment() {
       if (!isFingerprintVerified) { showToast('Please tap the fingerprint sensor first!', '👆'); return; }
       if (isSubmittingPayment) return;
+      if (!relayUrl) {
+        showToast('The shopkeeper must configure the Cloudflare Worker relay first.', '⚠️');
+        return;
+      }
       isSubmittingPayment = true;
       const btn = document.getElementById('btn-make-payment');
       btn.innerHTML = '<span>⏳</span> Sending Payment...';
@@ -212,14 +266,16 @@
         amount: selectedItemPrice,
         timestamp: Date.now()
       };
-      const topic = TOPIC_PREFIX + roomId;
       try {
-        const response = await fetch(`${NTFY_BASE}/${encodeURIComponent(topic)}`, {
+        const response = await fetch(`${relayUrl}/publish?room=${encodeURIComponent(roomId)}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        if (!response.ok) throw new Error(`Notification service returned HTTP ${response.status}`);
+        if (!response.ok) {
+          const result = await response.json().catch(() => ({}));
+          throw new Error(result.error || `Payment relay returned HTTP ${response.status}`);
+        }
       } catch (err) {
         console.error('Payment notification failed:', err);
         isSubmittingPayment = false;
@@ -237,10 +293,33 @@
       isSubmittingPayment = false;
     }
     function resetVisitorFlow() { isFingerprintVerified = false; const pad = document.getElementById('fingerprint-pad'); pad.className = 'cursor-pointer select-none rounded-3xl p-5 border-2 border-dashed border-sky-300 bg-sky-50/60 hover:bg-sky-100/70 transition-all flex flex-col items-center justify-center text-center relative overflow-hidden'; document.getElementById('fp-ring').className = 'absolute inset-0 rounded-full bg-sky-400/30 animate-pulse-ring'; const circle = document.getElementById('fp-circle'); circle.className = 'relative w-16 h-16 rounded-full bg-white shadow-md border-2 border-sky-400 flex items-center justify-center text-sky-600 transition-colors'; circle.innerHTML = '<svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/></svg>'; document.getElementById('fp-title').textContent = 'Tap Fingerprint Sensor'; document.getElementById('fp-title').className = 'font-bold text-slate-800 text-base'; document.getElementById('fp-subtitle').textContent = 'Touch here to verify your identity'; document.getElementById('fp-subtitle').className = 'text-xs text-slate-500 mt-0.5'; const bioBadge = document.getElementById('bio-badge'); bioBadge.textContent = 'Required to unlock'; bioBadge.className = 'text-xs font-bold text-slate-400'; updateMakePaymentButton(); document.getElementById('visitor-success-card').classList.add('hidden'); document.getElementById('visitor-checkout-card').classList.remove('hidden'); }
-    function openRoomModal() { document.getElementById('input-room-id').value = roomId; document.getElementById('room-modal').classList.remove('hidden'); }
+    function openRoomModal() {
+      document.getElementById('input-room-id').value = roomId;
+      document.getElementById('input-relay-url').value = relayUrl;
+      document.getElementById('room-modal').classList.remove('hidden');
+    }
     function closeRoomModal() { document.getElementById('room-modal').classList.add('hidden'); }
     function generateRandomRoomInput() { document.getElementById('input-room-id').value = generateRandomId(); }
-    function saveRoomId() { const raw = document.getElementById('input-room-id').value; roomId = sanitizeRoomId(raw); localStorage.setItem('g1_shop_room_id', roomId); syncRoomUI(); loadSalesState(); setupRealtimeListeners(); switchMode(currentMode, true); closeRoomModal(); showToast(`Updated Shop ID to ${roomId}`, '✅'); }
+    function saveRoomId() {
+      const rawRoomId = document.getElementById('input-room-id').value;
+      const rawRelayUrl = document.getElementById('input-relay-url').value.trim();
+      try {
+        relayUrl = sanitizeRelayUrl(rawRelayUrl);
+      } catch (err) {
+        showToast(err.message, '⚠️');
+        return;
+      }
+      roomId = sanitizeRoomId(rawRoomId);
+      localStorage.setItem('g1_shop_room_id', roomId);
+      if (relayUrl) localStorage.setItem(RELAY_STORAGE_KEY, relayUrl);
+      else localStorage.removeItem(RELAY_STORAGE_KEY);
+      syncRoomUI();
+      loadSalesState();
+      setupRealtimeListeners();
+      switchMode(currentMode, true);
+      closeRoomModal();
+      showToast('Shop ID and payment relay saved', '✅');
+    }
     function openPrintStandee() { document.getElementById('print-standee-modal').classList.remove('hidden'); }
     function closePrintStandee() { document.getElementById('print-standee-modal').classList.add('hidden'); }
     function copyPayLink() { const payUrl = getVisitorPayUrl(), tempInput = document.createElement('input'); tempInput.value = payUrl; document.body.appendChild(tempInput); tempInput.select(); try { document.execCommand('copy'); showToast('Visitor Pay link copied!', '📋'); } catch (err) { showToast('Could not copy link', '⚠️'); } document.body.removeChild(tempInput); }

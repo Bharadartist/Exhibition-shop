@@ -1,0 +1,11 @@
+name = "exhibition-shop-payment-relay"
+main = "worker/index.mjs"
+compatibility_date = "2025-01-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://bharadartist.github.io"
+
+[[ratelimits]]
+name = "PAYMENT_LIMITER"
+namespace_id = "735129"
+simple = { limit = 30, period = 60 }
