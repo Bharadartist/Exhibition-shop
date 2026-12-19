@@ -68,9 +68,9 @@
   <div id="room-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center justify-between"><h3 class="text-xl font-bold text-slate-900">Shop Setup</h3><button onclick="closeRoomModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center font-bold">✕</button></div>
-      <p class="text-sm text-slate-600">The Shop ID links your QR code to this phone. The Worker URL enables visitors to send payment demo notifications.</p>
-      <div><label for="input-room-id" class="block text-xs font-bold uppercase text-slate-500 mb-1">Shop Room ID (Letters &amp; Numbers)</label><div class="flex gap-2"><input id="input-room-id" type="text" maxlength="16" class="flex-1 px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none font-mono font-bold uppercase text-slate-800" placeholder="SHOP123"/><button onclick="generateRandomRoomInput()" class="px-3.5 py-2.5 bg-sky-100 hover:bg-sky-200 text-sky-700 font-bold rounded-xl text-xs">🎲 Random</button></div></div>
-      <div><label for="input-relay-url" class="block text-xs font-bold uppercase text-slate-500 mb-1">Cloudflare Worker HTTPS URL</label><input id="input-relay-url" type="url" class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none font-mono text-sm text-slate-800" placeholder="https://your-worker.your-account.workers.dev"/><p class="mt-1 text-xs text-slate-500">Deploy instructions are in the repository README. This URL is added to the visitor QR code.</p></div>
+      <p class="text-sm text-slate-600">These are two separate settings. The Shop ID is a short name; paste the full Cloudflare URL in the second field.</p>
+      <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4"><label for="input-room-id" class="block text-xs font-extrabold uppercase text-slate-600 mb-1">1. Shop ID (up to 16 letters or numbers)</label><div class="flex gap-2"><input id="input-room-id" type="text" maxlength="16" onpaste="handleShopIdPaste(event)" class="flex-1 px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none font-mono font-bold uppercase text-slate-800" placeholder="SHOP123"/><button onclick="generateRandomRoomInput()" class="px-3.5 py-2.5 bg-sky-100 hover:bg-sky-200 text-sky-700 font-bold rounded-xl text-xs">🎲 Random</button></div><p class="mt-1 text-xs text-slate-500">Example: SHOP123. The 16-character limit applies only to this field.</p></div>
+      <div class="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-4"><label for="input-relay-url" class="block text-xs font-extrabold uppercase text-emerald-900 mb-1">2. Paste Worker URL here (not in Shop ID)</label><input id="input-relay-url" type="url" class="w-full px-4 py-2.5 rounded-xl border-2 border-emerald-300 focus:border-emerald-500 focus:outline-none font-mono text-sm text-slate-800" placeholder="https://exhibition-shop.ase-bharath.workers.dev"/><p class="mt-1 text-xs text-emerald-900">Paste the complete URL including https://. This field has no 16-character limit.</p></div>
       <div class="flex justify-end gap-2 pt-2"><button onclick="closeRoomModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Cancel</button><button onclick="saveRoomId()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">Save &amp; Update QR</button></div>
     </div>
   </div>
@@ -297,6 +297,14 @@
       document.getElementById('input-room-id').value = roomId;
       document.getElementById('input-relay-url').value = relayUrl;
       document.getElementById('room-modal').classList.remove('hidden');
+    }
+    function handleShopIdPaste(event) {
+      const pastedText = event.clipboardData?.getData('text')?.trim() || '';
+      if (!/^https:\/\/[^/\s]+\.workers\.dev\/?$/i.test(pastedText)) return;
+      event.preventDefault();
+      document.getElementById('input-relay-url').value = pastedText.replace(/\/$/, '');
+      document.getElementById('input-room-id').value = roomId;
+      showToast('Worker URL moved to the Cloudflare URL field.', '✅');
     }
     function closeRoomModal() { document.getElementById('room-modal').classList.add('hidden'); }
     function generateRandomRoomInput() { document.getElementById('input-room-id').value = generateRandomId(); }
